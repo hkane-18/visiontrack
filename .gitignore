@@ -7,3 +7,4 @@ runs/
 __pycache__/
 *.egg-info/
 .venv/
+scripts/organise_dataset.py/
