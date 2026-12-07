@@ -1,56 +1,42 @@
+"""Validate a generated YOLO dataset against its selection manifest."""
 
-import xml.etree.ElementTree as ET
+from __future__ import annotations
+
+import argparse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-
-# Change these if the selected image is different
-SEQUENCE = "MVI_20011"
-FRAME_NUM = "1"
-
-XML_PATH = (
-    ROOT / "data/processed/UA-DETRAC/train/annotations"
-    / f"{SEQUENCE}.xml"
+from convert_to_yolo import (
+    DEFAULT_MANIFEST,
+    DEFAULT_OUTPUT_ROOT,
+    load_manifest,
+    validate_dataset,
 )
 
-tree = ET.parse(XML_PATH)
-root = tree.getroot()
 
-frame = root.find(f".//frame[@num='{FRAME_NUM}']")
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Check YOLO images and labels against the split manifest."
+    )
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=DEFAULT_MANIFEST,
+        help="Sequence selection CSV.",
+    )
+    parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=DEFAULT_OUTPUT_ROOT,
+        help="YOLO dataset directory to validate.",
+    )
+    args = parser.parse_args()
 
-if frame is None:
-    print("Frame not found!")
-    exit()
+    selections = load_manifest(args.manifest)
+    counts = validate_dataset(args.dataset, selections)
+    for split, count in counts.items():
+        print(f"{split}: {count} images and matching labels")
+    print(f"Dataset validation successful: {args.dataset.resolve()}")
 
-target_list = frame.find("target_list")
 
-if target_list is None:
-    print("No target list found!")
-    exit()
-
-targets = target_list.findall("target")
-
-print("Sequence:", SEQUENCE)
-print("Frame:", FRAME_NUM)
-print("Annotated objects:", len(targets))
-
-for target in targets:
-
-    box = target.find("box")
-    attr = target.find("attribute")
-
-    print("\nTarget ID:", target.attrib.get("id"))
-
-    if box is not None:
-        print("Bounding box:", box.attrib)
-
-    if attr is not None:
-        print("Vehicle type:", attr.attrib.get("vehicle_type"))
-
-# Sequence-level ignored regions
-ignored = root.findall(".//ignored_region/box")
-
-print("\nIgnored regions:", len(ignored))
-
-for box in ignored:
-    print(box.attrib)
+if __name__ == "__main__":
+    main()
